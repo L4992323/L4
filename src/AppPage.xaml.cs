@@ -80,6 +80,11 @@ public partial class AppPage : UserControl
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsGeneralAutofillEnabled = false;
                 core.Settings.IsPasswordAutosaveEnabled = false;
+                // Sem zoom (dono, 13 Dez): Ctrl+roda, Ctrl+/Ctrl- e pinça não mudam o tamanho da página.
+                core.Settings.IsZoomControlEnabled = false;
+                core.Settings.IsPinchZoomEnabled = false;
+                ShopWeb.ZoomFactor = 1.0;
+                ShopWeb.ZoomFactorChanged += (_, _) => { if (ShopWeb.ZoomFactor != 1.0) ShopWeb.ZoomFactor = 1.0; };
                 // Pagamento e login abrem aqui mesmo, sem jogar a pessoa para o navegador.
                 core.NewWindowRequested += (_, e) => { e.Handled = true; core.Navigate(e.Uri); };
                 core.DownloadStarting += (_, e) =>

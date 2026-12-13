@@ -100,6 +100,11 @@ public partial class MainWindow : Window
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.IsPasswordAutosaveEnabled = false;
+            // Sem zoom (dono, 13 Dez): Ctrl+roda, Ctrl+/Ctrl- e pinça não mudam o tamanho da página.
+            core.Settings.IsZoomControlEnabled = false;
+            core.Settings.IsPinchZoomEnabled = false;
+            Web.ZoomFactor = 1.0;
+            Web.ZoomFactorChanged += (_, _) => { if (Web.ZoomFactor != 1.0) Web.ZoomFactor = 1.0; };
             core.Settings.UserAgent += " BlackHoleLauncher/" + VersionText.Text.TrimStart('v');
 
             core.NewWindowRequested += (_, e) =>
