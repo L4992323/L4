@@ -1,0 +1,107 @@
+<Window x:Class="BlackHoleLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:local="clr-namespace:BlackHoleLauncher"
+        Title="BLACK HOLE" Width="1320" Height="810" MinWidth="1060" MinHeight="660"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="#06030B" Icon="Assets/app.ico" FontFamily="{StaticResource Ui}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
+                  UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+
+  <Border x:Name="Root" BorderBrush="#1E1430" BorderThickness="1">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="92" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- ===== Sidebar em pé ===== -->
+      <Border Grid.Column="0" BorderBrush="#170F24" BorderThickness="0,0,1,0">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#0B0614" Offset="0" />
+            <GradientStop Color="#07040D" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+        <DockPanel LastChildFill="False">
+          <Image DockPanel.Dock="Top" Source="Assets/bh-logo.png" Width="46" Height="46" Margin="0,16,0,0"
+                 RenderOptions.BitmapScalingMode="HighQuality" ToolTip="BLACK HOLE" />
+          <Rectangle DockPanel.Dock="Top" Height="1" Margin="24,16,24,8" Fill="#22183A" />
+
+          <local:NavButton x:Name="NavSite" DockPanel.Dock="Top" GroupName="nav" Tag="site" Label="SITE"
+                           Icon="Assets/bh-logo.png" Accent="#B07CFF" Glow="#9A5CFF" IsChecked="True"
+                           Checked="Nav_Checked" ToolTip="Site da BLACK HOLE" />
+          <local:NavButton x:Name="NavOpt" DockPanel.Dock="Top" GroupName="nav" Tag="otimizador"
+                           Checked="Nav_Checked" ToolTip="HIDRA Optimizer" />
+          <local:NavButton x:Name="NavCore" DockPanel.Dock="Top" GroupName="nav" Tag="core"
+                           Checked="Nav_Checked" ToolTip="HIDRA CORE — transmissor de tela" />
+          <local:NavButton x:Name="NavAc" DockPanel.Dock="Top" GroupName="nav" Tag="anticheat"
+                           Checked="Nav_Checked" ToolTip="HIDRA Ant Cheater — anti-cheat do campeonato" />
+
+          <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,0,0,14"
+                     FontSize="10" Foreground="#4A405F" Text="v1.0.0" />
+        </DockPanel>
+      </Border>
+
+      <!-- ===== Conteúdo ===== -->
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="40" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Barra de título -->
+        <Grid Grid.Row="0" Background="#07040D">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+            <TextBlock Text="BLACK HOLE" FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="12.5" Foreground="#EEE8FF" />
+            <TextBlock Text="  /  " FontSize="12" Foreground="#3E3554" />
+            <TextBlock x:Name="SectionTitle" Text="SITE" FontSize="12" FontWeight="SemiBold" Foreground="#8C80AA" />
+          </StackPanel>
+
+          <StackPanel x:Name="SiteTools" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="230,0,0,0">
+            <Button x:Name="BackBtn" Style="{StaticResource ToolButton}" Content="&#xE72B;" ToolTip="Voltar" Click="Back_Click" IsEnabled="False" />
+            <Button Style="{StaticResource ToolButton}" Content="&#xE72C;" ToolTip="Recarregar" Click="Reload_Click" />
+            <Button Style="{StaticResource ToolButton}" Content="&#xE80F;" ToolTip="Início do site" Click="Home_Click" />
+            <Button Style="{StaticResource ToolButton}" Content="&#xE8A7;" ToolTip="Abrir no navegador" Click="External_Click" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" Click="Min_Click" ToolTip="Minimizar" />
+            <Button x:Name="MaxBtn" Style="{StaticResource ChromeButton}" Content="&#xE922;" Click="Max_Click" ToolTip="Maximizar" />
+            <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fechar" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Site (já vem no launcher) -->
+        <Grid x:Name="SiteHost" Grid.Row="1">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <Border x:Name="SiteBanner" Grid.Row="0" Visibility="Collapsed" Background="#1A1030" BorderBrush="#3A2566" BorderThickness="0,1,0,1" Padding="20,10">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="&#xE711;" Click="Banner_Close" ToolTip="Fechar aviso" />
+              <TextBlock x:Name="SiteBannerText" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#E7DEFF" FontSize="13.5" FontWeight="SemiBold" />
+            </DockPanel>
+          </Border>
+          <wv2:WebView2 x:Name="Web" Grid.Row="1" />
+          <Grid x:Name="SiteLoading" Grid.Row="1" Background="#06030B">
+            <Image Source="Assets/bg-poster.jpg" Stretch="UniformToFill" Opacity="0.55" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+              <Image Source="Assets/bh-logo.png" Width="92" Height="92" RenderOptions.BitmapScalingMode="HighQuality" />
+              <TextBlock x:Name="SiteLoadingText" Text="Carregando o site…" Foreground="#CFC6E4" FontSize="14" Margin="0,18,0,0"
+                         HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <!-- Páginas dos apps -->
+        <local:AppPage x:Name="AppView" Grid.Row="1" Visibility="Collapsed" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
