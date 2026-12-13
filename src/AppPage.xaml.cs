@@ -101,6 +101,7 @@ public partial class AppPage : UserControl
                 core.NavigationCompleted += async (_, _) => await CheckAccessAsync(fromShop: true);
                 _shopReady = true;
             }
+            ShopWeb.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
             ShopWeb.CoreWebView2.Navigate(Catalog.SiteBase + app.BuyPath);
             _purchaseWatch.Start();
         }
@@ -115,6 +116,8 @@ public partial class AppPage : UserControl
     {
         _purchaseWatch.Stop();
         ShopHost.Visibility = Visibility.Collapsed;
+        // Leve: a página de compra fechada quase não usa memória até abrir de novo.
+        try { if (ShopWeb.CoreWebView2 is { } c) c.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low; } catch { }
     }
 
     void ShopBack_Click(object sender, RoutedEventArgs e)

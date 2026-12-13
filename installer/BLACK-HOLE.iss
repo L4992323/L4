@@ -56,9 +56,15 @@ Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyExe}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyExe}"; Tasks: desktopicon
 
+[Registry]
+; Os apps HIDRA acham o launcher por aqui para abrir por ele (como o Riot Client).
+Root: HKCU; Subkey: "Software\BLACK HOLE\Launcher"; ValueType: string; ValueName: "Path"; ValueData: "{app}\{#MyExe}"; Flags: uninsdeletekey
+
 [Run]
 Filename: "{app}\{#MyExe}"; Description: "Abrir o BLACK HOLE agora"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 ; Login do site e downloads temporários do launcher (os apps instalados ficam).
 Type: filesandordirs; Name: "{localappdata}\BlackHoleLauncher"
+; Atalhos "BLACK HOLE\<app>" que o launcher cria no Menu Iniciar.
+Type: filesandordirs; Name: "{userprograms}\BLACK HOLE"

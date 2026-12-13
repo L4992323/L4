@@ -42,15 +42,54 @@
         <local:NavButton x:Name="NavAc" DockPanel.Dock="Top" GroupName="nav" Tag="anticheat"
                          Checked="Nav_Checked" ToolTip="HIDRA Ant Cheater — anti-cheat do campeonato" />
 
-        <!-- Pé da sidebar: recarregar (no site), minimizar, fechar -->
+        <!-- Pé da sidebar: perfil, minimizar, fechar -->
         <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,6,0,12"
                    FontSize="10" Foreground="#4A405F" Text="v1.0.0" />
         <Button DockPanel.Dock="Bottom" Style="{StaticResource SideButton}" Content="&#xE8BB;" ToolTip="Fechar"
                 Click="Close_Click" Tag="close" />
         <Button DockPanel.Dock="Bottom" Style="{StaticResource SideButton}" Content="&#xE921;" ToolTip="Minimizar"
                 Click="Min_Click" />
-        <Button x:Name="ReloadBtn" DockPanel.Dock="Bottom" Style="{StaticResource SideButton}" Content="&#xE72C;"
-                ToolTip="Recarregar o site" Click="Reload_Click" />
+        <!-- Perfil de login (foto do Discord). Clique: Meu perfil / Sair, ou Entrar. -->
+        <Button x:Name="ProfileBtn" DockPanel.Dock="Bottom" Click="Profile_Click" Cursor="Hand" Margin="0,4,0,8"
+                ToolTip="Entrar com o Discord">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Grid Width="46" Height="46" Background="Transparent">
+                <Ellipse x:Name="Ring" Stroke="#2A1E40" StrokeThickness="2" Fill="#120B1E" />
+                <TextBlock x:Name="ProfileGlyph" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                           Foreground="#9C8FBA" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Ellipse x:Name="ProfilePic" Margin="3" Visibility="Collapsed" />
+                <Ellipse x:Name="OnlineDot" Width="11" Height="11" Fill="#3BD671" Stroke="#0A0612" StrokeThickness="2"
+                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" />
+              </Grid>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Ring" Property="Stroke" Value="#9A5CFF" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
+        <Popup x:Name="ProfileMenu" PlacementTarget="{Binding ElementName=ProfileBtn}" Placement="Right"
+               HorizontalOffset="14" VerticalOffset="-70" StaysOpen="False" AllowsTransparency="True"
+               PopupAnimation="Fade">
+          <Border Background="#120B1E" BorderBrush="#2E2148" BorderThickness="1" CornerRadius="12" Padding="8" MinWidth="220">
+            <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.6" Color="Black" /></Border.Effect>
+            <StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="8,6,8,10">
+                <Ellipse x:Name="MenuPic" Width="34" Height="34" Fill="#22183A" />
+                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="MenuName" Text="Jogador" Foreground="White" FontSize="14" FontWeight="SemiBold"
+                             MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="Conectado com o Discord" Foreground="#8C80A8" FontSize="11" />
+                </StackPanel>
+              </StackPanel>
+              <Rectangle Height="1" Fill="#22183A" Margin="0,0,0,6" />
+              <Button Style="{StaticResource MenuItemButton}" Content="Meu perfil" Click="MyProfile_Click" />
+              <Button Style="{StaticResource MenuItemButton}" Content="Sair da conta" Click="Logout_Click" Tag="danger" />
+            </StackPanel>
+          </Border>
+        </Popup>
       </DockPanel>
     </Border>
 

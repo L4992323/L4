@@ -1,10 +1,17 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using Ellipse = System.Windows.Shapes.Ellipse;
+using Path = System.IO.Path;
 using Microsoft.Web.WebView2.Core;
 
 namespace BlackHoleLauncher;
@@ -47,14 +54,19 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => { if (WindowState == WindowState.Normal) FitToMonitor(); };
         DpiChanged += (_, _) => FitToMonitor();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(FitToMonitor);
-        Activated += (_, _) => { foreach (var a in Catalog.All) a.Refresh(); };
+        Activated += (_, _) =>
+        {
+            foreach (var a in Catalog.All) a.Refresh();
+            Launch.SyncShortcuts();
+            if (DateTime.UtcNow - _profileAt > TimeSpan.FromSeconds(30)) _ = RefreshProfileAsync();
+        };
+        // Leve: site em segundo plano (minimizado ou em outra aba) pede menos memória ao WebView2.
+        StateChanged += (_, _) => UpdateWebMemory();
         Loaded += (_, _) =>
         {
             _webReady = InitWebAsync();
-            // "--aba=core" abre direto num app (atalhos e testes).
-            var aba = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--aba=", StringComparison.OrdinalIgnoreCase));
-            var start = Catalog.All.FirstOrDefault(a => a.Id == aba?[6..]);
-            if (start is not null) Select(start);
+            _ = RefreshProfileAsync();
+            HandleArgs(Environment.GetCommandLineArgs().Skip(1).ToArray());
         };
     }
 
@@ -116,6 +128,9 @@ public partial class MainWindow : Window
             core.DownloadStarting += OnDownloadStarting;
             core.NavigationCompleted += (_, e) =>
             {
+                // Entrou ou saiu da conta no site: o perfil no pé da sidebar acompanha.
+                var path = Uri.TryCreate(core.Source, UriKind.Absolute, out var src) ? src.AbsolutePath : "";
+                if (!_profile.LoggedIn || path.StartsWith("/sair") || path == "/") _ = RefreshProfileAsync();
                 if (Web.Visibility != Visibility.Visible)
                 {
                     Web.Visibility = Visibility.Visible;
@@ -181,20 +196,176 @@ public partial class MainWindow : Window
         var app = Catalog.All.FirstOrDefault(a => a.Id == id);
         if (app is null)
         {
-            ReloadBtn.Visibility = Visibility.Visible;
             AppView.Visibility = Visibility.Collapsed;
             SiteHost.Visibility = Visibility.Visible;
             return;
         }
-        ReloadBtn.Visibility = Visibility.Collapsed;
         SiteHost.Visibility = Visibility.Collapsed;
         AppView.Visibility = Visibility.Visible;
         AppView.Show(app);
+        UpdateWebMemory();
+    }
+
+    void UpdateWebMemory()
+    {
+        var core = Web?.CoreWebView2;
+        if (core is null) return;
+        var background = WindowState == WindowState.Minimized || SiteHost.Visibility != Visibility.Visible;
+        try
+        {
+            core.MemoryUsageTargetLevel = background ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch { }
+    }
+
+    // ---------------- Abrir app pelo launcher (como o Riot Client) ----------------
+
+    /// <summary>
+    /// "--abrir=otimizador": o launcher aparece primeiro e depois abre o app (atalho, barra de tarefas ou o próprio app).
+    /// "--aba=core": só mostra a aba (testes).
+    /// </summary>
+    public void HandleArgs(string[] args)
+    {
+        string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name, StringComparison.OrdinalIgnoreCase))?[name.Length..];
+        var open = Arg("--abrir=");
+        var app = Catalog.All.FirstOrDefault(a => a.Id == (open ?? Arg("--aba=")));
+        if (app is null) return;
+        Select(app);
+        if (open is null) return;
+        app.Refresh();
+        if (!app.IsInstalled) return; // a página do app mostra BAIXAR / ASSINAR
+        if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app.InstalledExe)).Length > 0)
+        {
+            app.StatusText = "O " + app.Name + " já está aberto.";
+            return;
+        }
+        app.StatusText = "Abrindo o " + app.Name + "…";
+        // Um instante com o launcher na tela, depois o app (o launcher fica aberto atrás).
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+        t.Tick += (_, _) => { t.Stop(); _service.Open(app); app.Refresh(); };
+        t.Start();
+    }
+
+    // ---------------- Perfil (pé da sidebar) ----------------
+
+    record Profile(bool LoggedIn, string Name, string Avatar, string Csrf);
+    Profile _profile = new(false, "", "", "");
+    DateTime _profileAt;
+    static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Lê do topo do site quem está logado (nome e foto do Discord). Nada é guardado pelo launcher.</summary>
+    async Task RefreshProfileAsync()
+    {
+        _profileAt = DateTime.UtcNow;
+        try
+        {
+            var (cookie, ua) = await GetAuthAsync();
+            var p = new Profile(false, "", "", "");
+            if (cookie.Length > 0)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, Catalog.SiteBase + "/minha-conta");
+                req.Headers.TryAddWithoutValidation("Cookie", cookie);
+                if (ua.Length > 0) req.Headers.TryAddWithoutValidation("User-Agent", ua);
+                using var res = await Http.SendAsync(req);
+                if (res.IsSuccessStatusCode)
+                {
+                    var html = await res.Content.ReadAsStringAsync();
+                    var csrf = Regex.Match(html, @"class=""bh-account-logout""><input type=""hidden"" name=""csrf"" value=""([^""]+)""");
+                    if (csrf.Success)
+                    {
+                        var name = Regex.Match(html, @"class=""bh-elo-line""><b>([^<]+)</b>");
+                        var pic = Regex.Match(html, @"<details class=""bh-account""><summary[^>]*><img src=""([^""]+)""");
+                        p = new Profile(true,
+                            name.Success ? WebUtility.HtmlDecode(name.Groups[1].Value) : "Jogador",
+                            pic.Success ? WebUtility.HtmlDecode(pic.Groups[1].Value) : "",
+                            WebUtility.HtmlDecode(csrf.Groups[1].Value));
+                    }
+                }
+            }
+            var changed = p.LoggedIn != _profile.LoggedIn;
+            _profile = p;
+            ShowProfile();
+            if (changed)
+                foreach (var a in Catalog.Plan) { a.Access = Access.Unknown; a.Refresh(); }
+        }
+        catch { /* sem internet: fica como estava */ }
+    }
+
+    void ShowProfile()
+    {
+        ProfileBtn.ApplyTemplate();
+        var pic = (Ellipse)ProfileBtn.Template.FindName("ProfilePic", ProfileBtn);
+        var glyph = (TextBlock)ProfileBtn.Template.FindName("ProfileGlyph", ProfileBtn);
+        var dot = (Ellipse)ProfileBtn.Template.FindName("OnlineDot", ProfileBtn);
+        ImageBrush? brush = null;
+        // O WPF não lê .webp: o CDN do Discord entrega a mesma foto em .png.
+        var avatar = Regex.Replace(_profile.Avatar, @"\.webp(?=\?|$)", ".png");
+        if (_profile.LoggedIn && Uri.TryCreate(avatar, UriKind.Absolute, out var u) && u.Scheme == "https")
+        {
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = u;
+                bmp.DecodePixelWidth = 96;
+                bmp.EndInit();
+                brush = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
+            }
+            catch { }
+        }
+        pic.Fill = brush;
+        MenuPic.Fill = brush ?? (Brush)new SolidColorBrush(Color.FromRgb(0x22, 0x18, 0x3A));
+        pic.Visibility = brush is null ? Visibility.Collapsed : Visibility.Visible;
+        glyph.Visibility = brush is null ? Visibility.Visible : Visibility.Collapsed;
+        dot.Visibility = _profile.LoggedIn ? Visibility.Visible : Visibility.Collapsed;
+        MenuName.Text = _profile.Name;
+        ProfileBtn.ToolTip = _profile.LoggedIn ? _profile.Name : "Entrar com o Discord";
+    }
+
+    void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_profile.LoggedIn) { ShowSite(new Uri(Catalog.SiteBase + "/entrar/discord?next=%2F")); return; }
+        ProfileMenu.IsOpen = !ProfileMenu.IsOpen;
+    }
+
+    void MyProfile_Click(object sender, RoutedEventArgs e)
+    {
+        ProfileMenu.IsOpen = false;
+        ShowSite(new Uri(Catalog.SiteBase + "/minha-conta"));
+    }
+
+    async void Logout_Click(object sender, RoutedEventArgs e)
+    {
+        ProfileMenu.IsOpen = false;
+        try
+        {
+            // Mesmo "Sair da conta" do site (encerra a sessão lá também).
+            var (cookie, ua) = await GetAuthAsync();
+            using var req = new HttpRequestMessage(HttpMethod.Post, Catalog.SiteBase + "/sair")
+            {
+                Content = new FormUrlEncodedContent([new("csrf", _profile.Csrf)]),
+            };
+            req.Headers.TryAddWithoutValidation("Cookie", cookie);
+            req.Headers.TryAddWithoutValidation("Origin", Catalog.SiteBase);
+            req.Headers.TryAddWithoutValidation("Referer", Catalog.SiteBase + "/");
+            if (ua.Length > 0) req.Headers.TryAddWithoutValidation("User-Agent", ua);
+            using var _ = await Http.SendAsync(req);
+        }
+        catch { }
+        try
+        {
+            var core = Web.CoreWebView2;
+            if (core is not null)
+                foreach (var c in await core.CookieManager.GetCookiesAsync(Catalog.SiteBase)) core.CookieManager.DeleteCookie(c);
+        }
+        catch { }
+        await RefreshProfileAsync();
+        ShowSite(new Uri(Catalog.SiteBase + "/"));
     }
 
     // ---------------- Pé da sidebar ----------------
 
-    void Reload_Click(object sender, RoutedEventArgs e) => Web.CoreWebView2?.Reload();
     void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 

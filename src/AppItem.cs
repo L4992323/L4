@@ -245,6 +245,8 @@ public static class Catalog
     };
 
     public static readonly AppItem[] All = { Optimizer, Core, AntiCheat };
+    /// <summary>Apps que dependem do plano da conta (mudou a conta, confere de novo).</summary>
+    public static IEnumerable<AppItem> Plan => All.Where(a => a.RequiresPlan);
 
     public static AppItem? ByDownloadPath(string path) =>
         All.FirstOrDefault(a => a.DownloadPaths.Any(p => string.Equals(p, path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)));
