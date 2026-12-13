@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     readonly AppService _service;
     Task? _webReady;
+    CoreWebView2Environment? _env;
 
     public MainWindow()
     {
@@ -29,6 +30,11 @@ public partial class MainWindow : Window
         _service.NeedsSite += OnNeedsSite;
         AppView.Service = _service;
         AppView.OpenSiteRequested += app => ShowSite(new Uri(Catalog.SiteBase + app.PagePath));
+        AppView.WebEnvironment = async () =>
+        {
+            if (_webReady is not null) { try { await _webReady; } catch { } }
+            return _env;
+        };
 
         // Sempre do tamanho da área útil do monitor (até a barra de tarefas), em qualquer resolução.
         SourceInitialized += (_, _) => FitToMonitor();
@@ -88,6 +94,7 @@ public partial class MainWindow : Window
             Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 6, 3, 11);
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(AppService.DataDir, "WebView2"));
             await Web.EnsureCoreWebView2Async(env);
+            _env = env;
             var core = Web.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
@@ -127,6 +134,7 @@ public partial class MainWindow : Window
         if (app is null) return;
         e.Cancel = true;
         Select(app);
+        if (app.RequiresCode) return; // anti-cheat: só com o código do campeonato
         _ = _service.InstallAsync(app);
     }
 
@@ -140,7 +148,12 @@ public partial class MainWindow : Window
         return (header, core.Settings.UserAgent);
     }
 
-    void OnNeedsSite(AppItem app, Uri url) => ShowSite(url);
+    void OnNeedsSite(AppItem app, Uri url)
+    {
+        // Otimizador sem plano (ou sem login): a compra abre na própria aba do Otimizador.
+        if (app.RequiresPlan) { Select(app); AppView.OpenShop(); return; }
+        ShowSite(url);
+    }
 
     void ShowSite(Uri url)
     {

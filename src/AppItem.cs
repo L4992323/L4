@@ -20,6 +20,9 @@ public enum PackageKind
 
 public enum AppState { NotInstalled, Installed, Downloading, Installing }
 
+/// <summary>O que a conta logada no launcher pode baixar (mesma regra do site).</summary>
+public enum Access { Unknown, NeedsLogin, NoPlan, Allowed }
+
 /// <summary>Um app da sidebar (menos o site) e o estado dele neste PC.</summary>
 public sealed class AppItem : INotifyPropertyChanged
 {
@@ -41,6 +44,11 @@ public sealed class AppItem : INotifyPropertyChanged
     public required PackageKind Kind { get; init; }
     public required string InstalledExe { get; init; }
     public string SizeHint { get; init; } = "";
+    /// <summary>Só baixa com plano ativo: sem plano o botão vira ASSINAR e abre a compra na própria aba.</summary>
+    public bool RequiresPlan { get; init; }
+    /// <summary>Só baixa com o código do campeonato (por enquanto bloqueado).</summary>
+    public bool RequiresCode { get; init; }
+    public string BuyPath { get; init; } = "";
 
     public ImageSource IconSource => Img(Icon);
     public ImageSource HeroSource => Img(Hero);
@@ -54,6 +62,9 @@ public sealed class AppItem : INotifyPropertyChanged
     string _status = "";
     string _error = "";
     string _version = "";
+    Access _access;
+
+    public Access Access { get => _access; set { if (Set(ref _access, value)) RaiseAll(); } }
 
     public AppState State { get => _state; set { if (Set(ref _state, value)) RaiseAll(); } }
     public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(MainButtonText)); } }
@@ -66,11 +77,18 @@ public sealed class AppItem : INotifyPropertyChanged
     public bool IsDownloading => State == AppState.Downloading;
     public bool IsInstalled => State == AppState.Installed;
     public bool CanPress => !IsBusy;
+    /// <summary>Precisa assinar antes de baixar (botão ASSINAR).</summary>
+    public bool NeedsPurchase => RequiresPlan && State == AppState.NotInstalled && Access != Access.Allowed;
+    /// <summary>Campo do código do campeonato no lugar do BAIXAR.</summary>
+    public bool ShowCodeBox => RequiresCode && State == AppState.NotInstalled;
+    public bool ShowMainButton => !ShowCodeBox;
+    public bool CanReinstall => IsInstalled && !RequiresCode;
     public string MainButtonText => State switch
     {
         AppState.Installed => "ABRIR",
         AppState.Downloading => Progress > 0 ? $"BAIXANDO  {Progress:0}%" : "CONECTANDO…",
         AppState.Installing => "INSTALANDO…",
+        _ when NeedsPurchase => "ASSINAR HIDRA OPTIMIZER",
         _ => "BAIXAR",
     };
 
@@ -78,7 +96,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public void Refresh()
     {
         if (IsBusy) return;
-        if (File.Exists(InstalledExe))
+        if (File.Exists(InstalledExe) && !Catalog.PretendNotInstalled)
         {
             InstalledVersion = ReadVersion(InstalledExe);
             State = AppState.Installed;
@@ -88,7 +106,8 @@ public sealed class AppItem : INotifyPropertyChanged
         {
             InstalledVersion = "";
             State = AppState.NotInstalled;
-            StatusText = SizeHint.Length > 0 ? $"Não instalado  ·  {SizeHint}" : "Não instalado";
+            StatusText = NeedsPurchase ? "Assine e o download é liberado aqui mesmo."
+                : SizeHint.Length > 0 ? $"Não instalado  ·  {SizeHint}" : "Não instalado";
         }
     }
 
@@ -129,7 +148,8 @@ public sealed class AppItem : INotifyPropertyChanged
     }
     void RaiseAll()
     {
-        foreach (var n in new[] { nameof(IsBusy), nameof(IsDownloading), nameof(IsInstalled), nameof(CanPress), nameof(MainButtonText) })
+        foreach (var n in new[] { nameof(IsBusy), nameof(IsDownloading), nameof(IsInstalled), nameof(CanPress), nameof(MainButtonText),
+                                 nameof(NeedsPurchase), nameof(ShowCodeBox), nameof(ShowMainButton), nameof(CanReinstall) })
             Raise(n);
     }
 }
@@ -138,6 +158,10 @@ public sealed class AppItem : INotifyPropertyChanged
 public static class Catalog
 {
     public const string SiteBase = "https://blackholecup.com.br";
+
+    /// <summary>Teste: "--simular-sem-apps" mostra tudo como não instalado.</summary>
+    public static readonly bool PretendNotInstalled =
+        Environment.GetCommandLineArgs().Any(a => a.Equals("--simular-sem-apps", StringComparison.OrdinalIgnoreCase));
 
     static string Pf(params string[] parts) =>
         Path.Combine(new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) }.Concat(parts).ToArray());
@@ -155,7 +179,7 @@ public static class Catalog
             "Otimização em etapas, com Desfazer",
             "Modo de Jogo e medição de antes e depois",
         },
-        Note = "Precisa de um plano ativo do HIDRA Optimizer. Sem plano, o botão abre a página de planos no site. A instalação pede permissão de administrador.",
+        Note = "Assine aqui mesmo no launcher. Assim que a compra for confirmada na sua conta, o botão vira BAIXAR. A instalação pede permissão de administrador.",
         Icon = "opt-icon.png",
         Hero = "opt-hero.png",
         Accent = Color.FromRgb(0x19, 0xF0, 0x8A),
@@ -165,6 +189,8 @@ public static class Catalog
         Kind = PackageKind.ZipWithInstaller,
         InstalledExe = Pf("HIDRA", "HIDRA.exe"),
         SizeHint = "cerca de 70 MB",
+        RequiresPlan = true,
+        BuyPath = "/otimizador",
     };
 
     public static readonly AppItem Core = new()
@@ -204,7 +230,7 @@ public static class Catalog
             "Não lê a memória do jogo e não usa driver",
             "Se atualiza sozinho",
         },
-        Note = "Download liberado para quem tem o cargo de download no Discord da BLACK HOLE. Ao abrir, ele se instala sozinho e pede permissão de administrador.",
+        Note = "O download do anti-cheat é liberado com o código do campeonato. Ao abrir, ele se instala sozinho e pede permissão de administrador.",
         Icon = "ac-icon.png",
         Hero = "ac-logo.png",
         Accent = Color.FromRgb(0xA0, 0x5C, 0xFF),
@@ -215,6 +241,7 @@ public static class Catalog
         Kind = PackageKind.SelfInstallingExe,
         InstalledExe = Pf("HidraAC", "HidraAC.exe"),
         SizeHint = "cerca de 70 MB",
+        RequiresCode = true,
     };
 
     public static readonly AppItem[] All = { Optimizer, Core, AntiCheat };

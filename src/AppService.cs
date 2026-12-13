@@ -60,9 +60,38 @@ public sealed class AppService(Func<Task<(string Cookie, string UserAgent)>> aut
         }
     }
 
+    /// <summary>
+    /// Pergunta ao site, sem baixar nada (HEAD), se esta conta pode baixar o app agora.
+    /// Mesma regra do download: sem login vai para /entrar, sem plano volta para a página de venda.
+    /// </summary>
+    public async Task<Access> CheckAccessAsync(AppItem app)
+    {
+        try
+        {
+            var (cookie, ua) = await auth();
+            if (cookie.Length == 0) return Access.NeedsLogin;
+            var url = new Uri(Catalog.SiteBase + app.DownloadPaths[0]);
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            req.Headers.TryAddWithoutValidation("Cookie", cookie);
+            if (ua.Length > 0) req.Headers.TryAddWithoutValidation("User-Agent", ua);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            var code = (int)resp.StatusCode;
+            if (code is >= 200 and < 300) return Access.Allowed;
+            if (code is >= 300 and < 400 && resp.Headers.Location is { } loc)
+            {
+                var target = loc.IsAbsoluteUri ? loc : new Uri(url, loc);
+                return target.AbsolutePath.StartsWith("/entrar", StringComparison.OrdinalIgnoreCase) ? Access.NeedsLogin : Access.NoPlan;
+            }
+            return Access.Unknown;
+        }
+        catch { return Access.Unknown; }
+    }
+
     public async Task InstallAsync(AppItem app)
     {
         if (app.IsBusy) return;
+        if (app.RequiresCode) return; // anti-cheat: só com o código do campeonato (bloqueado por enquanto)
         using var cts = new CancellationTokenSource();
         _running[app.Id] = cts;
         var ct = cts.Token;
