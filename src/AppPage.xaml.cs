@@ -128,6 +128,9 @@ public partial class AppPage : UserControl
 
     // ---------------- Botões ----------------
 
+    /// <summary>O mesmo que o botão principal da página (usado pelos cartões da página inicial).</summary>
+    public void PressMain() => Main_Click(this, new RoutedEventArgs());
+
     async void Main_Click(object sender, RoutedEventArgs e)
     {
         if (Item is not { } app || Service is null) return;

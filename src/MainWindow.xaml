@@ -4,7 +4,7 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:local="clr-namespace:BlackHoleLauncher"
         Title="BLACK HOLE" Width="1320" Height="810"
-        WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="CanMinimize"
         Background="#06030B" Icon="Assets/app.ico" FontFamily="{StaticResource Ui}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <!-- Sem barra de título: a janela ocupa a área útil do monitor inteiro (até a barra de tarefas). -->
@@ -19,22 +19,30 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <!-- ===== Sidebar em pé ===== -->
-    <Border x:Name="Sidebar" Grid.Column="0" Width="92" BorderBrush="#170F24" BorderThickness="0,0,1,0">
+    <!-- ===== Sidebar em pé (só ícones). A alça no meio da borda recolhe e abre de novo. ===== -->
+    <Border x:Name="Sidebar" Grid.Column="0" Width="76" ClipToBounds="True" BorderBrush="#170F24" BorderThickness="0,0,1,0">
       <Border.Background>
         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
           <GradientStop Color="#0B0614" Offset="0" />
           <GradientStop Color="#07040D" Offset="1" />
         </LinearGradientBrush>
       </Border.Background>
-      <DockPanel LastChildFill="False">
-        <Image DockPanel.Dock="Top" Source="Assets/bh-logo.png" Width="46" Height="46" Margin="0,16,0,0"
+      <Grid>
+      <DockPanel x:Name="SideContent" LastChildFill="False">
+        <Image DockPanel.Dock="Top" Source="Assets/bh-logo.png" Width="38" Height="38" Margin="0,16,0,0"
                RenderOptions.BitmapScalingMode="HighQuality" ToolTip="BLACK HOLE" />
-        <Rectangle DockPanel.Dock="Top" Height="1" Margin="24,16,24,8" Fill="#22183A" />
+        <Rectangle DockPanel.Dock="Top" Height="1" Margin="20,16,20,8" Fill="#22183A" />
 
+        <local:NavButton x:Name="NavHome" DockPanel.Dock="Top" GroupName="nav" Tag="home" Label="INÍCIO"
+                         Glyph="&#xE80F;" Accent="#B07CFF" Glow="#9A5CFF" IsChecked="True"
+                         Checked="Nav_Checked" ToolTip="Início" />
         <local:NavButton x:Name="NavSite" DockPanel.Dock="Top" GroupName="nav" Tag="site" Label="SITE"
-                         Icon="Assets/bh-logo.png" Accent="#B07CFF" Glow="#9A5CFF" IsChecked="True"
+                         Icon="Assets/bh-logo.png" Accent="#B07CFF" Glow="#9A5CFF"
                          Checked="Nav_Checked" ToolTip="Site da BLACK HOLE" />
+
+        <!-- Separa o site dos aplicativos -->
+        <Rectangle DockPanel.Dock="Top" Height="1" Margin="20,10,20,10" Fill="#22183A" />
+
         <local:NavButton x:Name="NavOpt" DockPanel.Dock="Top" GroupName="nav" Tag="otimizador"
                          Checked="Nav_Checked" ToolTip="HIDRA Optimizer" />
         <local:NavButton x:Name="NavCore" DockPanel.Dock="Top" GroupName="nav" Tag="core"
@@ -42,19 +50,15 @@
         <local:NavButton x:Name="NavAc" DockPanel.Dock="Top" GroupName="nav" Tag="anticheat"
                          Checked="Nav_Checked" ToolTip="HIDRA Ant Cheater — anti-cheat do campeonato" />
 
-        <!-- Pé da sidebar: perfil, minimizar, fechar -->
-        <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,6,0,12"
+        <!-- Pé da sidebar: perfil e versão -->
+        <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,4,0,12"
                    FontSize="10" Foreground="#4A405F" Text="v1.0.0" />
-        <Button DockPanel.Dock="Bottom" Style="{StaticResource SideButton}" Content="&#xE8BB;" ToolTip="Fechar"
-                Click="Close_Click" Tag="close" />
-        <Button DockPanel.Dock="Bottom" Style="{StaticResource SideButton}" Content="&#xE921;" ToolTip="Minimizar"
-                Click="Min_Click" />
         <!-- Perfil de login (foto do Discord). Clique: Meu perfil / Sair, ou Entrar. -->
-        <Button x:Name="ProfileBtn" DockPanel.Dock="Bottom" Click="Profile_Click" Cursor="Hand" Margin="0,4,0,8"
+        <Button x:Name="ProfileBtn" DockPanel.Dock="Bottom" Click="Profile_Click" Cursor="Hand" Margin="0,4,0,6"
                 ToolTip="Entrar com o Discord">
           <Button.Template>
             <ControlTemplate TargetType="Button">
-              <Grid Width="46" Height="46" Background="Transparent">
+              <Grid Width="42" Height="42" Background="Transparent">
                 <Ellipse x:Name="Ring" Stroke="#2A1E40" StrokeThickness="2" Fill="#120B1E" />
                 <TextBlock x:Name="ProfileGlyph" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="18"
                            Foreground="#9C8FBA" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -91,10 +95,40 @@
           </Border>
         </Popup>
       </DockPanel>
+      <Button x:Name="CollapseBtn" Style="{StaticResource SideHandle}" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Margin="0,0,1,0" ToolTip="Recolher a barra" Click="Collapse_Click" />
+      <!-- Primeira vez: balão apontando para a alça -->
+      <Popup x:Name="HandleTip" PlacementTarget="{Binding ElementName=CollapseBtn}" Placement="Right" HorizontalOffset="10"
+             VerticalOffset="-14" AllowsTransparency="True" PopupAnimation="Fade" StaysOpen="True">
+        <Grid Margin="8">
+          <Path Data="M 0,22 L 9,14 L 9,30 Z" Fill="#9A5CFF" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <Border Margin="8,0,0,0" Background="#140C22" BorderBrush="#9A5CFF" BorderThickness="1" CornerRadius="12" Padding="16,12" MaxWidth="260">
+            <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.6" Color="#7A3CFF" /></Border.Effect>
+            <StackPanel>
+              <TextBlock Text="Dica" FontSize="11" FontWeight="Bold" Foreground="#B07CFF" />
+              <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontSize="13" Foreground="#E4DCF5"
+                         Text="Clique nesta alça para recolher a barra lateral. Para abrir de novo, clique nela outra vez." />
+              <Button HorizontalAlignment="Right" Margin="0,10,0,0" Cursor="Hand" Click="HandleTipOk_Click" FocusVisualStyle="{x:Null}">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="B" Background="#8B4DFF" CornerRadius="8" Padding="14,5">
+                      <TextBlock Text="Entendi" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#9A5CFF" /></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Popup>
+      </Grid>
     </Border>
 
     <!-- ===== Site (já vem no launcher) ===== -->
-    <Grid x:Name="SiteHost" Grid.Column="1">
+    <Grid x:Name="SiteHost" Grid.Column="1" Visibility="Hidden">
       <wv2:WebView2 x:Name="Web" />
       <Grid x:Name="SiteLoading" Background="#06030B">
         <Image Source="Assets/bg-poster.jpg" Stretch="UniformToFill" Opacity="0.55" />
@@ -108,5 +142,8 @@
 
     <!-- ===== Páginas dos apps ===== -->
     <local:AppPage x:Name="AppView" Grid.Column="1" Visibility="Collapsed" />
+
+    <!-- ===== Início (a casinha) ===== -->
+    <local:HomePage x:Name="HomeView" Grid.Column="1" />
   </Grid>
 </Window>

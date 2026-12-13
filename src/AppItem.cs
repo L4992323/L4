@@ -70,7 +70,20 @@ public sealed class AppItem : INotifyPropertyChanged
     public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(MainButtonText)); } }
     public string StatusText { get => _status; set => Set(ref _status, value); }
     public string ErrorText { get => _error; set { if (Set(ref _error, value)) Raise(nameof(HasError)); } }
-    public string InstalledVersion { get => _version; private set => Set(ref _version, value); }
+    public string InstalledVersion { get => _version; private set { if (Set(ref _version, value)) Raise(nameof(HomeInfo)); } }
+
+    /// <summary>Selo do cartão na página inicial.</summary>
+    public string HomeChip => State switch
+    {
+        AppState.Installed => "● Instalado",
+        AppState.Downloading => "Baixando",
+        AppState.Installing => "Instalando",
+        _ => "Não instalado",
+    };
+    /// <summary>Linha de versão/tamanho do cartão na página inicial.</summary>
+    public string HomeInfo => IsInstalled
+        ? (InstalledVersion.Length > 0 ? $"Versão {InstalledVersion}" : "Instalado")
+        : SizeHint.Length > 0 ? SizeHint : "Pronto para baixar";
 
     public bool HasError => ErrorText.Length > 0;
     public bool IsBusy => State is AppState.Downloading or AppState.Installing;
@@ -149,7 +162,7 @@ public sealed class AppItem : INotifyPropertyChanged
     void RaiseAll()
     {
         foreach (var n in new[] { nameof(IsBusy), nameof(IsDownloading), nameof(IsInstalled), nameof(CanPress), nameof(MainButtonText),
-                                 nameof(NeedsPurchase), nameof(ShowCodeBox), nameof(ShowMainButton), nameof(CanReinstall) })
+                                 nameof(NeedsPurchase), nameof(ShowCodeBox), nameof(ShowMainButton), nameof(CanReinstall), nameof(HomeChip), nameof(HomeInfo) })
             Raise(n);
     }
 }
