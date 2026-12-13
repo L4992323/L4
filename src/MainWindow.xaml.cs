@@ -37,6 +37,8 @@ public partial class MainWindow : Window
         _service.NeedsSite += OnNeedsSite;
         AppView.Service = _service;
         AppView.OpenSiteRequested += app => ShowSite(new Uri(Catalog.SiteBase + app.PagePath));
+        HomeView.OpenSiteRequested += () => NavSite.IsChecked = true;
+        HomeView.AppRequested += Select; // só leva à aba do app; lá fica o botão ABRIR
         AppView.WebEnvironment = async () =>
         {
             if (_webReady is not null) { try { await _webReady; } catch { } }
@@ -45,6 +47,14 @@ public partial class MainWindow : Window
 
         // Sempre do tamanho da área útil do monitor (até a barra de tarefas), em qualquer resolução.
         SourceInitialized += (_, _) => FitToMonitor();
+        Loaded += (_, _) =>
+        {
+            LoadSidebarPref();
+            StartHandleHints();
+            // Minimizar e fechar flutuando no canto de cima, sem ocupar uma faixa da tela.
+            _caption = new CaptionOverlay(this, Min_Click, Close_Click);
+            _caption.Show();
+        };
         // Sidebar encolhe em telas baixas (ex.: 1280x720) para os botões não se encostarem.
         SizeChanged += (_, _) =>
         {
@@ -191,18 +201,15 @@ public partial class MainWindow : Window
 
     void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (sender is not NavButton nav || !IsInitialized || AppView is null) return;
+        if (sender is not NavButton nav || !IsInitialized || AppView is null || HomeView is null || SiteHost is null) return;
         var id = nav.Tag as string;
         var app = Catalog.All.FirstOrDefault(a => a.Id == id);
-        if (app is null)
-        {
-            AppView.Visibility = Visibility.Collapsed;
-            SiteHost.Visibility = Visibility.Visible;
-            return;
-        }
-        SiteHost.Visibility = Visibility.Collapsed;
-        AppView.Visibility = Visibility.Visible;
-        AppView.Show(app);
+        HomeView.Visibility = id == "home" ? Visibility.Visible : Visibility.Collapsed;
+        AppView.Visibility = app is not null ? Visibility.Visible : Visibility.Collapsed;
+        // O site fica "Hidden" (não "Collapsed") fora da aba dele: continua carregado por trás.
+        SiteHost.Visibility = id == "site" ? Visibility.Visible : Visibility.Hidden;
+        if (app is not null) AppView.Show(app);
+        if (id == "home") foreach (var a in Catalog.All) a.Refresh();
         UpdateWebMemory();
     }
 
@@ -227,23 +234,12 @@ public partial class MainWindow : Window
     public void HandleArgs(string[] args)
     {
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name, StringComparison.OrdinalIgnoreCase))?[name.Length..];
-        var open = Arg("--abrir=");
-        var app = Catalog.All.FirstOrDefault(a => a.Id == (open ?? Arg("--aba=")));
+        // "--abrir=" (atalho, barra de tarefas ou o próprio app desviando para cá) e "--aba=" só mostram a aba do app.
+        // Quem abre o app é o botão ABRIR de lá: os apps HIDRA só abrem pelo launcher.
+        var app = Catalog.All.FirstOrDefault(a => a.Id == (Arg("--abrir=") ?? Arg("--aba=")));
         if (app is null) return;
         Select(app);
-        if (open is null) return;
         app.Refresh();
-        if (!app.IsInstalled) return; // a página do app mostra BAIXAR / ASSINAR
-        if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app.InstalledExe)).Length > 0)
-        {
-            app.StatusText = "O " + app.Name + " já está aberto.";
-            return;
-        }
-        app.StatusText = "Abrindo o " + app.Name + "…";
-        // Um instante com o launcher na tela, depois o app (o launcher fica aberto atrás).
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-        t.Tick += (_, _) => { t.Stop(); _service.Open(app); app.Refresh(); };
-        t.Start();
     }
 
     // ---------------- Perfil (pé da sidebar) ----------------
@@ -367,6 +363,119 @@ public partial class MainWindow : Window
     // ---------------- Pé da sidebar ----------------
 
     void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    // ---------------- Recolher / expandir a sidebar ----------------
+    // Recolhida, sobra só a alça fininha no meio da borda para abrir de novo.
+    const double SidebarWide = 76, SidebarNarrow = 12;
+    const string PrefsKey = Launch.RegistryKey;
+
+    void Collapse_Click(object sender, RoutedEventArgs e)
+    {
+        FinishTip();
+        SetSidebarCompact(!_sidebarCompact, animate: true);
+    }
+
+    bool _sidebarCompact;
+    CaptionOverlay? _caption;
+
+    void SetSidebarCompact(bool compact, bool animate)
+    {
+        _sidebarCompact = compact;
+        CollapseBtn.ToolTip = compact ? "Abrir a barra" : "Recolher a barra";
+        Sidebar.BorderThickness = compact ? new Thickness(0) : new Thickness(0, 0, 1, 0);
+
+        var to = compact ? SidebarNarrow : SidebarWide;
+        if (compact) SideContent.Visibility = Visibility.Hidden; // some antes de encolher
+        if (animate)
+        {
+            var anim = new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            };
+            if (!compact) anim.Completed += (_, _) => { if (!_sidebarCompact) SideContent.Visibility = Visibility.Visible; };
+            Sidebar.BeginAnimation(WidthProperty, anim);
+        }
+        else
+        {
+            Sidebar.BeginAnimation(WidthProperty, null);
+            Sidebar.Width = to;
+            if (!compact) SideContent.Visibility = Visibility.Visible;
+        }
+
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(PrefsKey);
+            k?.SetValue("SidebarCompact", compact ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+        catch { }
+    }
+
+    // ---------------- Dica da alça e brilhinho ----------------
+
+    readonly System.Windows.Threading.DispatcherTimer _shineTimer = new() { Interval = TimeSpan.FromSeconds(18) };
+
+    void StartHandleHints()
+    {
+        _shineTimer.Tick += (_, _) => Shine();
+        _shineTimer.Start();
+        Dispatcher.BeginInvoke(Shine, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+        bool shown = false;
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(PrefsKey);
+            shown = k?.GetValue("HandleTipShown") is int v && v == 1;
+        }
+        catch { }
+        if (!shown)
+        {
+            // Some se a janela sai da frente; volta quando ela volta (até a pessoa clicar em Entendi ou na alça).
+            Deactivated += (_, _) => HandleTip.IsOpen = false;
+            StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) HandleTip.IsOpen = false; };
+            Activated += (_, _) => { if (!_tipDone) HandleTip.IsOpen = true; };
+            HandleTip.IsOpen = true;
+        }
+        else _tipDone = true;
+    }
+
+    bool _tipDone;
+
+    void HandleTipOk_Click(object sender, RoutedEventArgs e) => FinishTip();
+
+    void FinishTip()
+    {
+        if (_tipDone) return;
+        _tipDone = true;
+        HandleTip.IsOpen = false;
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(PrefsKey);
+            k?.SetValue("HandleTipShown", 1, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+        catch { }
+    }
+
+    /// <summary>Acende e apaga a alça duas vezes, para lembrar que ela existe.</summary>
+    void Shine()
+    {
+        if (WindowState == WindowState.Minimized || CollapseBtn.IsMouseOver) return;
+        if (CollapseBtn.Template?.FindName("Shine", CollapseBtn) is not FrameworkElement shine) return;
+        var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames();
+        foreach (var (t, v) in new[] { (0.0, 0.0), (0.35, 1.0), (0.8, 0.15), (1.15, 1.0), (1.8, 0.0) })
+            a.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(v, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t))));
+        shine.BeginAnimation(OpacityProperty, a);
+    }
+
+    void LoadSidebarPref()
+    {
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(PrefsKey);
+            if (k?.GetValue("SidebarCompact") is int v && v == 1) SetSidebarCompact(true, animate: false);
+        }
+        catch { }
+    }
+
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)

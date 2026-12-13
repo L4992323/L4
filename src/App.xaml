@@ -7,37 +7,37 @@
 
     <FontFamily x:Key="Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- Fonte da marca (vai junto no launcher: o Windows não tem) -->
+    <FontFamily x:Key="Brand">pack://application:,,,/Assets/Fonts/#Orbitron</FontFamily>
     <FontFamily x:Key="Glyphs">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <BooleanToVisibilityConverter x:Key="Vis" />
 
-    <!-- Sidebar -->
+    <!-- Sidebar (só ícones, como num launcher) -->
     <Style TargetType="{x:Type local:NavButton}">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="{x:Type local:NavButton}">
-            <Grid Background="Transparent" Height="84" Width="91">
-              <Rectangle x:Name="Bar" Width="3" Height="32" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
+            <Grid Background="Transparent" Height="58" Width="75">
+              <Rectangle x:Name="Bar" Width="3" Height="26" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
                          Fill="{TemplateBinding Accent}" Opacity="0" />
-              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Grid Width="56" Height="56">
-                  <Border x:Name="Tile" CornerRadius="16" Background="#110A1C" BorderBrush="#20162F" BorderThickness="1" />
-                  <Image x:Name="Ico" Source="{TemplateBinding Icon}" Width="36" Height="36" Opacity="0.72"
-                         RenderOptions.BitmapScalingMode="HighQuality" />
-                  <Ellipse Width="10" Height="10" Fill="#2BE07F" Stroke="#08050F" StrokeThickness="2"
-                           HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-2"
-                           Visibility="{TemplateBinding Badge, Converter={StaticResource Vis}}" />
-                </Grid>
-                <TextBlock x:Name="Lbl" Text="{TemplateBinding Label}" FontFamily="{StaticResource Ui}" FontSize="9.5"
-                           FontWeight="SemiBold" Foreground="#6C6285" HorizontalAlignment="Center" Margin="0,7,0,0" />
-              </StackPanel>
+              <Grid Width="46" Height="46" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border x:Name="Tile" CornerRadius="12" Background="#0F0919" BorderBrush="#1E152D" BorderThickness="1" />
+                <Image x:Name="Ico" Source="{TemplateBinding Icon}" Width="30" Height="30" Opacity="0.72"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock x:Name="Gly" Text="{TemplateBinding Glyph}" FontFamily="{StaticResource Glyphs}" FontSize="17"
+                           Foreground="#9C8FBA" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Ellipse Width="9" Height="9" Fill="#2BE07F" Stroke="#08050F" StrokeThickness="2"
+                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-3"
+                         Visibility="{TemplateBinding Badge, Converter={StaticResource Vis}}" />
+              </Grid>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Tile" Property="Background" Value="#181024" />
+                <Setter TargetName="Tile" Property="Background" Value="#170F24" />
                 <Setter TargetName="Ico" Property="Opacity" Value="0.95" />
-                <Setter TargetName="Lbl" Property="Foreground" Value="#B8AED0" />
+                <Setter TargetName="Gly" Property="Foreground" Value="#E4DCF5" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Bar" Property="Opacity" Value="1" />
@@ -45,12 +45,39 @@
                 <Setter TargetName="Tile" Property="BorderBrush" Value="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}}" />
                 <Setter TargetName="Tile" Property="Effect">
                   <Setter.Value>
-                    <DropShadowEffect BlurRadius="22" ShadowDepth="0" Opacity="0.55"
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.5"
                                       Color="{Binding Glow, RelativeSource={RelativeSource TemplatedParent}}" />
                   </Setter.Value>
                 </Setter>
                 <Setter TargetName="Ico" Property="Opacity" Value="1" />
-                <Setter TargetName="Lbl" Property="Foreground" Value="#FFFFFF" />
+                <Setter TargetName="Gly" Property="Foreground" Value="#FFFFFF" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Alça no meio da borda da sidebar: recolhe / abre de novo -->
+    <Style x:Key="SideHandle" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Width="12" Height="72" Background="Transparent">
+              <Border x:Name="P" Width="4" Height="44" CornerRadius="2" Background="#2E2246" />
+              <!-- Brilhinho de tempos em tempos (animado pelo código) -->
+              <Border x:Name="Shine" Width="6" Height="56" CornerRadius="3" Background="#B07CFF" Opacity="0" IsHitTestVisible="False">
+                <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.9" Color="#9A5CFF" /></Border.Effect>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="P" Property="Width" Value="6" />
+                <Setter TargetName="P" Property="Height" Value="56" />
+                <Setter TargetName="P" Property="CornerRadius" Value="3" />
+                <Setter TargetName="P" Property="Background" Value="#9A5CFF" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -102,6 +129,15 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+    <!-- Barra do topo (minimizar / fechar), do tamanho dos botões do Windows -->
+    <Style x:Key="TopChromeButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Width" Value="42" />
+    </Style>
+    <Style x:Key="TopCloseButton" TargetType="Button" BasedOn="{StaticResource CloseButton}">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Width" Value="42" />
     </Style>
     <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
       <Setter Property="Width" Value="34" />

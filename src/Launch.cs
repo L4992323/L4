@@ -28,8 +28,23 @@ public static class Launch
     }
 
     /// <summary>
+    /// "Passe" para o app abrir: o launcher grava, logo antes de abrir o app, em HKCU\Software\BLACK HOLE\Launcher
+    /// o valor "Abrir_&lt;id&gt;" com a hora (UTC, em ticks). O app só abre se achar um passe dele com menos de 30 s,
+    /// apaga o passe e segue; sem passe, ele chama o launcher com "--abrir=&lt;id&gt;" e fecha.
+    /// </summary>
+    public static void WriteOpenTicket(AppItem app)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RegistryKey);
+            key.SetValue("Abrir_" + app.Id, DateTime.UtcNow.Ticks.ToString(), RegistryValueKind.String);
+        }
+        catch { }
+    }
+
+    /// <summary>
     /// Atalhos no Menu Iniciar (pasta BLACK HOLE) para cada app instalado, apontando para o launcher.
-    /// Fixar um deles na barra de tarefas abre o launcher primeiro, depois o app.
+    /// Fixar um deles na barra de tarefas abre o launcher na aba do app (lá fica o botão ABRIR).
     /// </summary>
     public static void SyncShortcuts()
     {

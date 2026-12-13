@@ -41,6 +41,7 @@ public sealed class AppService(Func<Task<(string Cookie, string UserAgent)>> aut
     public void Open(AppItem app)
     {
         app.ErrorText = "";
+        Launch.WriteOpenTicket(app);
         try
         {
             Process.Start(new ProcessStartInfo(app.InstalledExe)

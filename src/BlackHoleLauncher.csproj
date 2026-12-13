@@ -28,6 +28,7 @@
     <Resource Include="Assets\*.png" />
     <Resource Include="Assets\*.jpg" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
 </Project>

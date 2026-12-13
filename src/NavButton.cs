@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace BlackHoleLauncher;
 
-/// <summary>Botão da sidebar em pé (ícone + nome curto + barrinha da cor do app quando ativo).</summary>
+/// <summary>Botão da sidebar em pé (só o ícone + barrinha da cor do app quando ativo; o nome vai no ToolTip).</summary>
 public class NavButton : RadioButton
 {
     public static readonly DependencyProperty IconProperty =
@@ -17,6 +17,12 @@ public class NavButton : RadioButton
         DependencyProperty.Register(nameof(Label), typeof(string), typeof(NavButton), new PropertyMetadata(""));
     public static readonly DependencyProperty BadgeProperty =
         DependencyProperty.Register(nameof(Badge), typeof(bool), typeof(NavButton), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty GlyphProperty =
+        DependencyProperty.Register(nameof(Glyph), typeof(string), typeof(NavButton), new PropertyMetadata(""));
+
+    /// <summary>Ícone de fonte (ex.: a casinha) no lugar da imagem.</summary>
+    public string Glyph { get => (string)GetValue(GlyphProperty); set => SetValue(GlyphProperty, value); }
 
     public ImageSource? Icon { get => (ImageSource?)GetValue(IconProperty); set => SetValue(IconProperty, value); }
     public Brush Accent { get => (Brush)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
