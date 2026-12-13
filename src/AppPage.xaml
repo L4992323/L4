@@ -22,6 +22,9 @@
         </RadialGradientBrush>
       </Ellipse.Fill>
     </Ellipse>
+    <!-- Tudo numa tela de desenho fixa que escala com a janela: fica igual em 1366x768, 1080p, 1440p ou 4K. -->
+    <Viewbox Stretch="Uniform" StretchDirection="Both">
+    <Grid Width="1600" Height="940">
     <Image x:Name="Hero" Source="{Binding HeroSource}" HorizontalAlignment="Right" VerticalAlignment="Center"
            Margin="0,0,56,40" MaxWidth="600" MaxHeight="520" Stretch="Uniform" Opacity="0.96"
            RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
@@ -108,5 +111,7 @@
         </DockPanel>
       </Border>
     </Grid>
+    </Grid>
+    </Viewbox>
   </Grid>
 </UserControl>

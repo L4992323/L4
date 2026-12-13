@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
 
 namespace BlackHoleLauncher;
@@ -27,7 +29,11 @@ public partial class MainWindow : Window
         AppView.Service = _service;
         AppView.OpenSiteRequested += app => ShowSite(new Uri(Catalog.SiteBase + app.PagePath));
 
-        StateChanged += (_, _) => FitMaximized();
+        // Sempre do tamanho da área útil do monitor (até a barra de tarefas), em qualquer resolução.
+        SourceInitialized += (_, _) => FitToMonitor();
+        StateChanged += (_, _) => { if (WindowState == WindowState.Normal) FitToMonitor(); };
+        DpiChanged += (_, _) => FitToMonitor();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(FitToMonitor);
         Activated += (_, _) => { foreach (var a in Catalog.All) a.Refresh(); };
         Loaded += (_, _) =>
         {
@@ -89,7 +95,6 @@ public partial class MainWindow : Window
                 else OpenExternal(e.Uri);
             };
             core.DownloadStarting += OnDownloadStarting;
-            core.HistoryChanged += (_, _) => BackBtn.IsEnabled = core.CanGoBack;
             core.NavigationCompleted += (_, e) =>
             {
                 if (Web.Visibility != Visibility.Visible)
@@ -97,10 +102,6 @@ public partial class MainWindow : Window
                     Web.Visibility = Visibility.Visible;
                     SiteLoading.Visibility = Visibility.Collapsed;
                 }
-                if (!e.IsSuccess && e.WebErrorStatus is CoreWebView2WebErrorStatus.Disconnected
-                        or CoreWebView2WebErrorStatus.CannotConnect or CoreWebView2WebErrorStatus.Timeout
-                        or CoreWebView2WebErrorStatus.HostNameNotResolved)
-                    ShowBanner("Sem conexão com o site da BLACK HOLE. Confira sua internet e clique em recarregar.");
             };
             Web.Visibility = Visibility.Hidden;
             core.Navigate(Catalog.SiteBase);
@@ -118,7 +119,6 @@ public partial class MainWindow : Window
         var app = Catalog.ByDownloadPath(u.AbsolutePath);
         if (app is null) return;
         e.Cancel = true;
-        HideBanner();
         Select(app);
         _ = _service.InstallAsync(app);
     }
@@ -133,25 +133,13 @@ public partial class MainWindow : Window
         return (header, core.Settings.UserAgent);
     }
 
-    void OnNeedsSite(AppItem app, Uri url, string? message)
-    {
-        ShowSite(url);
-        if (message is not null) ShowBanner(message); else HideBanner();
-    }
+    void OnNeedsSite(AppItem app, Uri url) => ShowSite(url);
 
     void ShowSite(Uri url)
     {
         NavSite.IsChecked = true;
         Web.CoreWebView2?.Navigate(url.ToString());
     }
-
-    void ShowBanner(string text)
-    {
-        SiteBannerText.Text = text;
-        SiteBanner.Visibility = Visibility.Visible;
-    }
-
-    void HideBanner() => SiteBanner.Visibility = Visibility.Collapsed;
 
     // ---------------- Sidebar ----------------
 
@@ -168,29 +156,21 @@ public partial class MainWindow : Window
         var app = Catalog.All.FirstOrDefault(a => a.Id == id);
         if (app is null)
         {
-            SectionTitle.Text = "SITE";
-            SiteTools.Visibility = Visibility.Visible;
+            ReloadBtn.Visibility = Visibility.Visible;
             AppView.Visibility = Visibility.Collapsed;
             SiteHost.Visibility = Visibility.Visible;
             return;
         }
-        SectionTitle.Text = app.Name;
-        SiteTools.Visibility = Visibility.Collapsed;
+        ReloadBtn.Visibility = Visibility.Collapsed;
         SiteHost.Visibility = Visibility.Collapsed;
         AppView.Visibility = Visibility.Visible;
         AppView.Show(app);
     }
 
-    // ---------------- Barra de título ----------------
+    // ---------------- Pé da sidebar ----------------
 
-    void Back_Click(object sender, RoutedEventArgs e) { if (Web.CoreWebView2?.CanGoBack == true) Web.CoreWebView2.GoBack(); }
-    void Reload_Click(object sender, RoutedEventArgs e) { HideBanner(); Web.CoreWebView2?.Reload(); }
-    void Home_Click(object sender, RoutedEventArgs e) { HideBanner(); Web.CoreWebView2?.Navigate(Catalog.SiteBase); }
-    void External_Click(object sender, RoutedEventArgs e) => OpenExternal(Web.CoreWebView2?.Source ?? Catalog.SiteBase);
-    void Banner_Close(object sender, RoutedEventArgs e) => HideBanner();
+    void Reload_Click(object sender, RoutedEventArgs e) => Web.CoreWebView2?.Reload();
     void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    void Max_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -207,13 +187,22 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    void FitMaximized()
+    /// <summary>Encaixa a janela na área útil do monitor onde ela está (pixels reais, vale para qualquer escala).</summary>
+    void FitToMonitor()
     {
-        // Sem a borda do Windows, a janela maximizada passa um pouco da tela: compensa.
-        Root.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
-        Root.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
-        MaxBtn.Content = WindowState == WindowState.Maximized ? "" : "";
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2 /* o mais próximo */), ref info)) return;
+        var r = info.Work;
+        SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x0004 | 0x0010 /* sem ordem, sem foco */);
     }
+
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public uint Flags; }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
 
     public void BringToFront()
     {

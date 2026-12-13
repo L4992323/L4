@@ -16,8 +16,8 @@ public sealed class LauncherError(string message) : Exception(message);
 /// </summary>
 public sealed class AppService(Func<Task<(string Cookie, string UserAgent)>> auth)
 {
-    /// <summary>O site precisa ser mostrado (login, página de planos, página de erro). Mensagem opcional para a faixa.</summary>
-    public event Action<AppItem, Uri, string?>? NeedsSite;
+    /// <summary>O site precisa ser mostrado (login, página de planos, página de erro).</summary>
+    public event Action<AppItem, Uri>? NeedsSite;
 
     static readonly HttpClient Http = new(new SocketsHttpHandler
     {
@@ -147,17 +147,13 @@ public sealed class AppService(Func<Task<(string Cookie, string UserAgent)>> aut
             var target = loc.IsAbsoluteUri ? loc : new Uri(url, loc);
             app.State = AppState.NotInstalled;
             app.Refresh();
-            string? msg = null;
             if (target.AbsolutePath.StartsWith("/entrar", StringComparison.OrdinalIgnoreCase))
             {
-                msg = $"Entre com seu Discord para baixar o {app.Name}. O download começa sozinho depois do login.";
-                app.StatusText = "Esperando o login no site…";
+                // Depois do login volta para o início do site: nada baixa sozinho, a pessoa escolhe o que baixar.
+                target = new Uri(Catalog.SiteBase + target.AbsolutePath + "?next=%2F");
+                app.StatusText = "Entre com seu Discord no site e depois clique em BAIXAR aqui.";
             }
-            else if (app == Catalog.Optimizer && target.AbsolutePath.TrimEnd('/').Equals("/otimizador", StringComparison.OrdinalIgnoreCase))
-            {
-                msg = "Sua conta ainda não tem plano do HIDRA Optimizer. Escolha um plano e depois clique em BAIXAR de novo.";
-            }
-            NeedsSite?.Invoke(app, target, msg);
+            NeedsSite?.Invoke(app, target);
             return null;
         }
 
@@ -179,7 +175,7 @@ public sealed class AppService(Func<Task<(string Cookie, string UserAgent)>> aut
         {
             app.State = AppState.NotInstalled;
             app.Refresh();
-            NeedsSite?.Invoke(app, url, null);
+            NeedsSite?.Invoke(app, url);
             return null;
         }
 

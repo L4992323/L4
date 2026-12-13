@@ -127,6 +127,37 @@
       </Setter>
     </Style>
 
+    <!-- Botões pequenos do pé da sidebar -->
+    <Style x:Key="SideButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="Foreground" Value="#7D7298" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="B" Background="Transparent" CornerRadius="10">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="Background" Value="#1C1329" />
+                <Setter Property="Foreground" Value="White" />
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsMouseOver" Value="True" />
+                  <Condition Property="Tag" Value="close" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="B" Property="Background" Value="#E81123" />
+              </MultiTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- Botão grande (BAIXAR / ABRIR) -->
     <Style x:Key="PlayButton" TargetType="Button">
       <Setter Property="Height" Value="62" />
