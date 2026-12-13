@@ -15,12 +15,12 @@
 
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="92" />
+      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
     <!-- ===== Sidebar em pé ===== -->
-    <Border Grid.Column="0" BorderBrush="#170F24" BorderThickness="0,0,1,0">
+    <Border x:Name="Sidebar" Grid.Column="0" Width="92" BorderBrush="#170F24" BorderThickness="0,0,1,0">
       <Border.Background>
         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
           <GradientStop Color="#0B0614" Offset="0" />

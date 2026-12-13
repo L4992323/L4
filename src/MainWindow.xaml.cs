@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 
 namespace BlackHoleLauncher;
@@ -31,6 +32,12 @@ public partial class MainWindow : Window
 
         // Sempre do tamanho da área útil do monitor (até a barra de tarefas), em qualquer resolução.
         SourceInitialized += (_, _) => FitToMonitor();
+        // Sidebar encolhe em telas baixas (ex.: 1280x720) para os botões não se encostarem.
+        SizeChanged += (_, _) =>
+        {
+            var s = Math.Clamp(ActualHeight / 800.0, 0.8, 1.0);
+            Sidebar.LayoutTransform = s >= 1.0 ? Transform.Identity : new ScaleTransform(s, s);
+        };
         StateChanged += (_, _) => { if (WindowState == WindowState.Normal) FitToMonitor(); };
         DpiChanged += (_, _) => FitToMonitor();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(FitToMonitor);
@@ -195,7 +202,12 @@ public partial class MainWindow : Window
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2 /* o mais próximo */), ref info)) return;
         var r = info.Work;
-        SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x0004 | 0x0010 /* sem ordem, sem foco */);
+        int w = r.Right - r.Left, h = r.Bottom - r.Top;
+        // Teste de outros monitores: "--simular=1366x768" abre nesse tamanho em pixels.
+        var sim = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--simular=", StringComparison.OrdinalIgnoreCase));
+        if (sim is not null && sim[10..].Split('x') is [var sw, var sh] && int.TryParse(sw, out var iw) && int.TryParse(sh, out var ih))
+            (w, h) = (iw, ih);
+        SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, w, h, 0x0004 | 0x0010 /* sem ordem, sem foco */);
     }
 
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }

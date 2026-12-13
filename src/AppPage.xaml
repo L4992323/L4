@@ -24,9 +24,9 @@
     </Ellipse>
     <!-- Tudo numa tela de desenho fixa que escala com a janela: fica igual em 1366x768, 1080p, 1440p ou 4K. -->
     <Viewbox Stretch="Uniform" StretchDirection="Both">
-    <Grid Width="1600" Height="940">
+    <Grid Width="1360" Height="860">
     <Image x:Name="Hero" Source="{Binding HeroSource}" HorizontalAlignment="Right" VerticalAlignment="Center"
-           Margin="0,0,56,40" MaxWidth="600" MaxHeight="520" Stretch="Uniform" Opacity="0.96"
+           Margin="0,0,40,40" MaxWidth="560" MaxHeight="500" Stretch="Uniform" Opacity="0.96"
            RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
       <Image.RenderTransform>
         <TranslateTransform x:Name="HeroMove" />
@@ -42,7 +42,7 @@
       </Rectangle.Fill>
     </Rectangle>
 
-    <Grid x:Name="Body" Margin="68,40,68,36" RenderTransformOrigin="0.5,0.5">
+    <Grid x:Name="Body" Margin="56,36,56,32" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
         <TranslateTransform x:Name="BodyMove" />
       </Grid.RenderTransform>
